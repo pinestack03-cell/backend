@@ -66,21 +66,26 @@ const FALLBACK_TONE: Tone = {
 const formatStatus = (status: string) =>
   status
     .split('_')
+    .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 
 export function StatusBadge({ status }: StatusBadgeProps) {
-  if (!status) return null;
-  const tone = STATUS_TONES[status.toLowerCase()] ?? {
+  // Backend CHAR columns come back space-padded and may be in any case.
+  const normalized = status?.trim().toLowerCase() ?? '';
+  if (!normalized) return null;
+
+  const tone = STATUS_TONES[normalized] ?? {
     ...FALLBACK_TONE,
-    label: formatStatus(status),
+    label: formatStatus(normalized),
   };
 
   return (
     <span
+      title={tone.label}
       className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${tone.bg} ${tone.border} ${tone.text}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
       {tone.label}
     </span>
   );

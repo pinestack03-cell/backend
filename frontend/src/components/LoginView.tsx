@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   CircleNotch,
+  Eye,
+  EyeSlash,
   Moon,
   ShieldCheck,
   Sun,
   UserCircle,
   UsersThree,
+  WarningCircle,
 } from '@phosphor-icons/react';
 import { Button, Field, Input, Panel } from './index';
 import { API_URL } from '../utils/api';
@@ -21,6 +24,9 @@ interface LoginViewProps {
   onLogin: (session: Session) => void;
   oauthError?: string | null;
 }
+
+const alertBoxClass =
+  'flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium leading-relaxed text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300';
 
 function GoogleMark() {
   return (
@@ -48,17 +54,20 @@ function GoogleMark() {
 export function LoginView({ mode, dark, onToggleDark, onBack, onLogin, oauthError }: LoginViewProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const isAdmin = mode === 'admin';
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading) return;
     setError(null);
 
-    if (!username.trim() || !password) {
-      setError('Enter your username and password');
+    const trimmedUsername = username.trim();
+    if (!trimmedUsername || !password) {
+      setError('Enter your username and password.');
       return;
     }
 
@@ -67,13 +76,23 @@ export function LoginView({ mode, dark, onToggleDark, onBack, onLogin, oauthErro
       const response = await fetch(API_URL.adminLogin, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username: trimmedUsername, password }),
       });
-      const data = await response.json();
-      if (!response.ok || !data.token) {
-        setError(data.error || 'Login failed');
+
+      let data: { token?: string; error?: string } | null = null;
+      try {
+        data = (await response.json()) as { token?: string; error?: string };
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok || !data?.token) {
+        setError(
+          data?.error || (response.ok ? 'Login failed. Please try again.' : `Login failed (HTTP ${response.status}).`),
+        );
         return;
       }
+
       setSessionToken(data.token);
       const session = getSession();
       if (session) {
@@ -88,16 +107,21 @@ export function LoginView({ mode, dark, onToggleDark, onBack, onLogin, oauthErro
     }
   };
 
+  const googleError = oauthError || error;
+
   return (
     <div className="flex min-h-dvh flex-col bg-slate-50 dark:bg-slate-950">
-      <header className="flex h-14 shrink-0 items-center justify-between px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200/70 px-4 dark:border-slate-800/70 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white dark:bg-slate-950">
             <UsersThree size={16} weight="fill" />
           </div>
           <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">Globe1</span>
+          <span className="hidden h-4 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
+          <span className="hidden text-[13px] text-slate-500 dark:text-slate-400 sm:block">Resume Management</span>
         </div>
         <button
+          type="button"
           onClick={onToggleDark}
           aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
           title={dark ? 'Light mode' : 'Dark mode'}
@@ -107,15 +131,22 @@ export function LoginView({ mode, dark, onToggleDark, onBack, onLogin, oauthErro
         </button>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-6 py-10">
+      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
         <div className="auth-enter w-full max-w-sm">
-          <Button variant="ghost" size="sm" icon={<ArrowLeft size={15} weight="bold" />} onClick={onBack}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-ml-1.5"
+            icon={<ArrowLeft size={15} weight="bold" />}
+            onClick={onBack}
+          >
             Back
           </Button>
 
-          <Panel className="mt-3 p-6">
+          <Panel className="mt-2 p-5 sm:p-6">
             <div
-              className={`flex h-10 w-10 items-center justify-center rounded-lg ${
+              className={`flex h-10 w-10 items-center justify-center rounded-xl ${
                 isAdmin
                   ? 'border border-blue-200 bg-blue-50 text-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                   : 'border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -129,25 +160,26 @@ export function LoginView({ mode, dark, onToggleDark, onBack, onLogin, oauthErro
             <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
               {isAdmin
                 ? 'Internal access for record management.'
-                : 'Candidates sign in with the Google account registered by the admin.'}
+                : 'Sign in with Google to view and update your profile.'}
             </p>
 
             {!isAdmin ? (
               <div className="mt-5">
-                {(oauthError || error) && (
-                  <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium leading-relaxed text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
-                    {oauthError || error}
-                  </p>
+                {googleError && (
+                  <div role="alert" aria-live="polite" className={`${alertBoxClass} mb-4`}>
+                    <WarningCircle size={15} weight="bold" className="mt-0.5 shrink-0" />
+                    <span className="min-w-0 flex-1 break-words">{googleError}</span>
+                  </div>
                 )}
                 <a
                   href={API_URL.googleAuth}
-                  className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-400/60"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-1 focus-visible:ring-offset-white active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-400/60 dark:focus-visible:ring-offset-slate-900"
                 >
                   <GoogleMark />
                   Continue with Google
                 </a>
-                <p className="mt-3 text-center text-xs leading-relaxed text-slate-400 dark:text-slate-500">
-                  Your Google email must match the email on your candidate profile.
+                <p className="mt-3 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  Use the Google account linked to your candidate profile. New accounts are created automatically.
                 </p>
               </div>
             ) : (
@@ -160,29 +192,48 @@ export function LoginView({ mode, dark, onToggleDark, onBack, onLogin, oauthErro
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    autoFocus
+                    disabled={loading}
                   />
                 </Field>
                 <Field label="Password" htmlFor="login-password">
-                  <Input
-                    id="login-password"
-                    name="password"
-                    type="password"
-                    placeholder="Enter password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="login-password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Enter password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      disabled={loading}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute inset-y-0 right-1 flex w-8 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 dark:text-slate-500 dark:hover:text-slate-300 dark:focus-visible:ring-slate-400/60"
+                    >
+                      {showPassword ? <EyeSlash size={16} weight="bold" /> : <Eye size={16} weight="bold" />}
+                    </button>
+                  </div>
                 </Field>
 
                 {error && (
-                  <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
-                    {error}
-                  </p>
+                  <div role="alert" aria-live="polite" className={alertBoxClass}>
+                    <WarningCircle size={15} weight="bold" className="mt-0.5 shrink-0" />
+                    <span className="min-w-0 flex-1 break-words">{error}</span>
+                  </div>
                 )}
 
-                <Button type="submit" className="w-full" disabled={loading}>
+                <Button type="submit" className="h-10 w-full" disabled={loading}>
                   {loading && <CircleNotch size={15} weight="bold" className="animate-spin" />}
-                  Sign In
+                  {loading ? 'Signing in…' : 'Sign In'}
                 </Button>
               </form>
             )}
@@ -190,7 +241,7 @@ export function LoginView({ mode, dark, onToggleDark, onBack, onLogin, oauthErro
         </div>
       </main>
 
-      <footer className="pb-5 text-center text-xs text-slate-400 dark:text-slate-600">Internal tool · Globe1</footer>
+      <footer className="pb-4 text-center text-xs text-slate-400 dark:text-slate-600">Internal tool · Globe1</footer>
     </div>
   );
 }

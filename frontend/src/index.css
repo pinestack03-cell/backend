@@ -11,9 +11,31 @@
   --shadow-lifted: 0 6px 16px -6px rgb(15 23 42 / 0.12);
   --shadow-popover: 0 24px 48px -16px rgb(15 23 42 / 0.28);
 
-  /* Layer scale: modal surfaces < toast */
+  /* Layer scale: modal surfaces < toast (utilities declared with @utility below) */
   --z-modal: 60;
   --z-toast: 80;
+}
+
+/*
+ * Tailwind v4 only generates z-* utilities from its own z-index namespace, so plain
+ * `--z-modal` / `--z-toast` theme variables do not create `.z-modal` / `.z-toast`.
+ * Declare them explicitly as static utilities so `z-modal` → z-index: 60 and
+ * `z-toast` → z-index: 80 are emitted on demand.
+ */
+@utility z-modal {
+  z-index: 60;
+}
+
+@utility z-toast {
+  z-index: 80;
+}
+
+@layer base {
+  /* Tailwind v4 preflight leaves buttons with the default cursor. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 :root {
@@ -243,6 +265,55 @@ body {
   }
 }
 
+/* AI-filled form field highlight: a brief blue ring that fades out. */
+@keyframes ai-filled {
+  0% {
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(59 130 246 / 0);
+  }
+}
+
+.ai-filled {
+  animation: ai-filled 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/*
+ * Indeterminate progress bar. Apply `.progress-indeterminate` to a full-width
+ * element (defaults to a 2px bar); a soft segment sweeps across it forever.
+ */
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@layer components {
+  .progress-indeterminate {
+    position: relative;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: rgb(59 130 246 / 0.15);
+  }
+
+  .progress-indeterminate::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    border-radius: inherit;
+    background-color: var(--color-blue-500);
+    animation: progress-slide 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .toast-enter {
     animation: toast-in 0.18s ease-out;
@@ -261,5 +332,14 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-spin {
     animation: none;
+  }
+  .ai-filled {
+    animation: none;
+  }
+  .progress-indeterminate::after {
+    animation: none;
+    width: 100%;
+    transform: none;
+    opacity: 0.55;
   }
 }

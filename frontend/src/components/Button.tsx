@@ -59,7 +59,11 @@ export function Button({
       className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
       {...props}
     >
-      {icon}
+      {icon != null && (
+        <span aria-hidden="true" className="inline-flex shrink-0 items-center">
+          {icon}
+        </span>
+      )}
       {children}
     </button>
   );
@@ -67,18 +71,42 @@ export function Button({
 
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
+  /** Square hit target: `md` = 32px (default), `sm` = 28px. */
+  size?: Size;
   ref?: Ref<HTMLButtonElement>;
 }
 
-export function IconButton({ label, className = '', ref, children, ...props }: IconButtonProps) {
+const iconButtonBase =
+  'flex shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors duration-150 ' +
+  'hover:bg-slate-100 hover:text-slate-600 ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ' +
+  'disabled:pointer-events-none disabled:opacity-40 ' +
+  'active:scale-[0.98] ' +
+  'dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300 dark:focus-visible:ring-slate-400/60';
+
+const iconButtonSizes: Record<Size, string> = {
+  sm: 'h-7 w-7',
+  md: 'h-8 w-8',
+};
+
+export function IconButton({
+  label,
+  size = 'md',
+  className = '',
+  ref,
+  children,
+  ...props
+}: IconButtonProps) {
   return (
     <button
       ref={ref}
       aria-label={label}
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300 dark:focus-visible:ring-slate-400/60 active:scale-[0.98] ${className}`}
+      className={`${iconButtonBase} ${iconButtonSizes[size]} ${className}`}
       {...props}
     >
-      {children}
+      <span aria-hidden="true" className="inline-flex items-center justify-center">
+        {children}
+      </span>
     </button>
   );
 }
